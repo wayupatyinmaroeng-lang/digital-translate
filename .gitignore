@@ -1,0 +1,15 @@
+# Dependencies & Environment
+node_modules/
+.env
+.env.local
+
+# SQLite Database (User data & License keys should stay private on server)
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log

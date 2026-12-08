@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Digital Translate - ระบบแปลภาษาแบบเรียลไทม์อัจฉริยะ (AI Real-time Translator)</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header matching Transync AI -->
+    <header class="top-nav">
+      <div class="nav-left">
+        <div class="brand">
+          <div class="logo-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M2 12h20"></path>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+          </div>
+          <span class="brand-text">Digital Translate</span>
+          <span class="badge-plan badge-free-tier" id="planBadge">FREE</span>
+        </div>
+
+        <!-- Input Source Selector -->
+        <div class="source-selector dropdown-trigger" id="sourceSelectorBtn">
+          <svg class="source-icon" viewBox="0 0 24 24" fill="none " stroke="currentColor" stroke-width="2">
+            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+            <line x1="12" y1="19" x2="12" y2="23"></line>
+            <line x1="8" y1="23" x2="16" y2="23"></line>
+          </svg>
+          <span id="currentSourceLabel">Microphone</span>
+          <svg class="chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </div>
+
+        <!-- Source Menu Dropdown -->
+        <div class="dropdown-menu" id="sourceMenu">
+          <button class="dropdown-item active" data-source="mic">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path></svg>
+            <div>
+              <div class="item-title">Microphone (ไมโครโฟน)</div>
+              <div class="item-desc">พูดผ่านไมค์ตัวเอง</div>
+            </div>
+          </button>
+          <button class="dropdown-item" data-source="system">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+            <div>
+              <div class="item-title">System Audio / Tab (เสียงจากเครื่อง/แท็บ)</div>
+              <div class="item-desc">แปลเสียงจาก Zoom, YouTube, Meet, การประชุม</div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Audio Level Meter -->
+        <div class="vu-meter">
+          <span class="vu-bar"></span>
+          <span class="vu-bar"></span>
+          <span class="vu-bar"></span>
+          <span class="vu-bar"></span>
+          <span class="vu-bar"></span>
+          <span class="vu-bar"></span>
+          <span class="vu-bar"></span>
+          <span class="vu-bar"></span>
+        </div>
+
+        <!-- Controls: Pause & Record/Stop -->
+        <div class="control-actions">
+          <button class="btn-ctrl" id="pauseBtn" title="พักชั่วคราว (Pause)">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+              <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+            </svg>
+          </button>
+
+          <button class="btn-ctrl btn-record" id="recordBtn" title="เริ่ม/หยุดบันทึก">
+            <span class="record-indicator"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Center Waveform & Timer -->
+      <div class="nav-center">
+        <div class="timer-display" id="sessionTimer">00:00:00</div>
+        <div class="waveform-container">
+          <canvas id="waveformCanvas" width="240" height="32"></canvas>
+        </div>
+      </div>
+
+      <!-- Right Actions -->
+      <div class="nav-right">
+        <!-- Meeting Summary & Action Plan Button -->
+        <button class="summary-pill" id="summaryBtn" title="สร้างสรุปการประชุม & แผนงานเชิงกลยุทธ์">
+          <span>📋 สรุปการประชุม & แผนงาน</span>
+        </button>
+
+        <!-- Meeting Guide Button -->
+        <button class="meeting-guide-pill" id="meetingGuideBtn" title="วิธีต่อเสียงจาก Zoom / Teams / Tencent Meeting">
+          <span>🎧 ต่อเสียง Meeting 100%</span>
+        </button>
+
+        <!-- AI Interpreter Pill (Jetstream / Gemini AI) -->
+        <button class="ai-model-pill" id="aiModelBtn" title="สลับโหมด AI แปลสดตรงบริบท 100% (เหมือน Jetstream 2.5)">
+          <span class="ai-icon">⚡</span>
+          <span id="aiModelBtnText">AI Interpreter (ปิดอยู่)</span>
+        </button>
+
+        <!-- Status indicator -->
+        <div class="status-pill" id="statusPill">
+          <span class="status-dot"></span>
+          <span class="status-text" id="statusText">Ready</span>
+        </div>
+
+        <!-- Floating PiP Button -->
+        <button class="icon-btn" id="pipBtn" title="เปิดหน้าต่างคำบรรยายลอย (Floating Subtitles)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+            <rect x="12" y="10" width="8" height="8" rx="1"></rect>
+          </svg>
+        </button>
+
+        <!-- Export Subtitles -->
+        <button class="icon-btn" id="exportBtn" title="ดาวน์โหลดบันทึกคำแปล (TXT / SRT)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+        </button>
+
+        <!-- Clear All -->
+        <button class="icon-btn" id="clearBtn" title="ล้างข้อความทั้งหมด">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </button>
+
+        <!-- Upgrade PRO / Owner Admin Pill -->
+        <button class="pro-upgrade-pill" id="upgradeProBtn" title="อัปเกรดเป็น PRO เพื่อปลดล็อคฟีเจอร์ AI ทั้งหมด">
+          <span>👑 อัปเกรด PRO</span>
+        </button>
+        <button class="owner-admin-pill" id="ownerAdminBtn" style="display: none;" title="แผงควบคุมเจ้าของระบบ (Owner Console)">
+          <span>🛡️ จัดการระบบ (Owner)</span>
+        </button>
+
+        <!-- Settings Button -->
+        <button class="icon-btn" id="settingsBtn" title="การตั้งค่า">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+
+        <!-- Account / Login Pill -->
+        <button class="account-pill" id="accountBtn" title="บัญชีผู้ใช้ / เข้าสู่ระบบ">
+          <span class="account-avatar" id="accountAvatar">👤</span>
+          <span class="account-name" id="accountName">เข้าสู่ระบบ</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Dual Panel Workspace -->
+    <main class="main-workspace">
+      <!-- Left Panel: e.g. th -> zh -->
+      <section class="panel-card" id="leftPanel">
+        <div class="panel-header">
+          <div class="lang-pill" id="leftLangBtn" title="คลิกเพื่อสลับภาษา">
+            <span class="lang-source" id="leftLangSourceText">th</span>
+            <span class="lang-arrow">→</span>
+            <span class="lang-target" id="leftLangTargetText">zh</span>
+            <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </div>
+
+          <div class="panel-actions">
+            <!-- Active speaking button -->
+            <button class="panel-action-btn panel-mic-btn active" id="leftMicBtn" title="เปิดโหมดฟังฝั่งนี้">
+              <svg viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" fill="none" stroke="currentColor" stroke-width="2"></path>
+              </svg>
+            </button>
+            <button class="panel-action-btn" id="leftTtsBtn" title="เปิด/ปิดการอ่านออกเสียงอัตโนมัติ (TTS)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+              </svg>
+            </button>
+            <button class="panel-action-btn" id="leftSwapBtn" title="สลับทิศทางภาษา">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="16 3 21 3 21 8"></polyline>
+                <line x1="4" y1="20" x2="21" y2="3"></line>
+                <polyline points="8 21 3 21 3 16"></polyline>
+                <line x1="20" y1="4" x2="3" y2="21"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="panel-meta">
+          <span class="meta-label">Source Language / Target Language</span>
+          <span class="meta-model" id="leftModelLabel">Engine: Google Realtime (Free)</span>
+        </div>
+
+        <div class="transcript-feed" id="leftFeed">
+          <div class="feed-empty" id="leftEmpty">
+            <div class="empty-icon">🎙️</div>
+            <p>กดปุ่ม <strong>เริ่ม (Record)</strong> ด้านบน แล้วเริ่มพูดได้เลย</p>
+            <span class="sub">เสียงภาษาไทยจะถูกถอดความและแปลเป็นภาษาจีนแบบเรียลไทม์</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: e.g. zh -> th -->
+      <section class="panel-card" id="rightPanel">
+        <div class="panel-header">
+          <div class="lang-pill" id="rightLangBtn" title="คลิกเพื่อสลับภาษา">
+            <span class="lang-source" id="rightLangSourceText">zh</span>
+            <span class="lang-arrow">→</span>
+            <span class="lang-target" id="rightLangTargetText">th</span>
+            <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </div>
+
+          <div class="panel-actions">
+            <!-- Active speaking button -->
+            <button class="panel-action-btn panel-mic-btn" id="rightMicBtn" title="เปิดโหมดฟังฝั่งนี้ (ภาษาจีน/คู่สนทนา)">
+              <svg viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" fill="none" stroke="currentColor" stroke-width="2"></path>
+              </svg>
+            </button>
+            <button class="panel-action-btn" id="rightTtsBtn" title="เปิด/ปิดการอ่านออกเสียงอัตโนมัติ (TTS)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+              </svg>
+            </button>
+            <button class="panel-action-btn" id="rightSwapBtn" title="สลับทิศทางภาษา">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="16 3 21 3 21 8"></polyline>
+                <line x1="4" y1="20" x2="21" y2="3"></line>
+                <polyline points="8 21 3 21 3 16"></polyline>
+                <line x1="20" y1="4" x2="3" y2="21"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="panel-meta">
+          <span class="meta-label">Source Language / Target Language</span>
+          <span class="meta-model" id="rightModelLabel">Engine: Google Realtime (Free)</span>
+        </div>
+
+        <div class="transcript-feed" id="rightFeed">
+          <div class="feed-empty" id="rightEmpty">
+            <div class="empty-icon">🎧</div>
+            <p>รอรับฟังเสียงจากคู่สนทนาหรือระบบ</p>
+            <span class="sub">เสียงภาษาจีนจะถูกถอดความและแปลเป็นภาษาไทยพร้อมเสียงอ่าน</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Manual / Quick Input Bar (Collapsible) -->
+    <footer class="bottom-bar">
+      <div class="quick-input-container">
+        <input type="text" id="manualInput" placeholder="พิมพ์ข้อความทดสอบแปลที่นี่ หรือใช้ไมค์ด้านบน... (กด Enter เพื่อส่ง)" autocomplete="off">
+        <select id="manualDirectionSelect">
+          <option value="zh-th">จีน ➔ ไทย (แปลไทยตรงบริบท)</option>
+          <option value="zhTW-th">จีนตัวเต็ม ➔ ไทย (ZH-TW ➔ TH)</option>
+          <option value="th-zh">ไทย ➔ จีนตัวย่อ (TH ➔ ZH-CN)</option>
+          <option value="th-zhTW">ไทย ➔ จีนตัวเต็ม (TH ➔ ZH-TW)</option>
+          <option value="en-th">อังกฤษ ➔ ไทย (EN ➔ TH)</option>
+          <option value="th-en">ไทย ➔ อังกฤษ (TH ➔ EN)</option>
+        </select>
+        <button id="manualSendBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" id="settingsModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>การตั้งค่าระบบแปลภาษา (Settings)</h3>
+        <button class="modal-close" id="closeSettingsBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="setting-group">
+          <label>ภาษาฝั่งซ้าย (Left Panel Source / Target)</label>
+          <div class="inline-selects">
+            <select id="leftSourceSelect">
+              <option value="th-TH" selected>ภาษาไทย (Thai)</option>
+              <option value="zh-CN">ภาษาจีนตัวย่อ (Chinese Simplified)</option>
+              <option value="zh-TW">ภาษาจีนตัวเต็ม (Chinese Traditional - ไต้หวัน/ฮ่องกง)</option>
+              <option value="zh">ภาษาจีนทั่วไป (Chinese Auto)</option>
+              <option value="en-US">ภาษาอังกฤษ (English US)</option>
+              <option value="ja-JP">ภาษาญี่ปุ่น (Japanese)</option>
+              <option value="ko-KR">ภาษาเกาหลี (Korean)</option>
+            </select>
+            <span>➔</span>
+            <select id="leftTargetSelect">
+              <option value="zh-CN">ภาษาจีนตัวย่อ (Chinese Simplified)</option>
+              <option value="zh-TW">ภาษาจีนตัวเต็ม (Chinese Traditional)</option>
+              <option value="th-TH">ภาษาไทย (Thai)</option>
+              <option value="en-US">ภาษาอังกฤษ (English US)</option>
+              <option value="ja-JP">ภาษาญี่ปุ่น (Japanese)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <label>ภาษาฝั่งขวา (Right Panel Source / Target)</label>
+          <div class="inline-selects">
+            <select id="rightSourceSelect">
+              <option value="zh" selected>ภาษาจีนทั่วไป (Chinese Auto - ตรวจจับย่อ/เต็ม)</option>
+              <option value="zh-CN">ภาษาจีนตัวย่อ (Chinese Simplified)</option>
+              <option value="zh-TW">ภาษาจีนตัวเต็ม (Chinese Traditional - ไต้หวัน/ฮ่องกง)</option>
+              <option value="th-TH">ภาษาไทย (Thai)</option>
+              <option value="en-US">ภาษาอังกฤษ (English US)</option>
+            </select>
+            <span>➔</span>
+            <select id="rightTargetSelect">
+              <option value="th-TH" selected>ภาษาไทย (Thai - แปลตรงความหมาย)</option>
+              <option value="zh-CN">ภาษาจีนตัวย่อ (Chinese Simplified)</option>
+              <option value="zh-TW">ภาษาจีนตัวเต็ม (Chinese Traditional)</option>
+              <option value="en-US">ภาษาอังกฤษ (English US)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <label>เครื่องมือแปลภาษา (Translation Engine)</label>
+          <select id="engineSelect">
+            <option value="google" selected>Google Realtime Engine (ฟรี 100% ไม่ต้องใช้คีย์ - กรองคำพูดแทรก)</option>
+            <option value="gemini">Gemini Flash AI (แปลไทยตรงบริบทที่สุด สละสลวยเหมือนล่าม - ฟรี)</option>
+          </select>
+        </div>
+
+        <div class="setting-group" id="geminiKeyGroup" style="display: none;">
+          <label>Gemini API Key (ฟรีจาก Google AI Studio)</label>
+          <input type="password" id="geminiApiKeyInput" placeholder="กรอก API Key เพื่อความแม่นยำสูงสุดระดับล่าม..." style="background:#121216; border:1px solid #2a2a34; color:#fff; padding:8px 12px; border-radius:6px; font-size:12px; width:100%;">
+          <span style="font-size:11px; color:#888;">* รับ API Key ฟรีได้ที่ <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color:#f59e0b;">aistudio.google.com</a> (ไม่เสียเงินตลอดชีพ)</span>
+        </div>
+
+        <div class="setting-group">
+          <label>การออกเสียงข้อความแปลอัตโนมัติ (Auto Text-to-Speech)</label>
+          <div class="checkbox-row">
+            <label class="switch">
+              <input type="checkbox" id="autoTtsToggle">
+              <span class="slider"></span>
+            </label>
+            <span>อ่านออกเสียงข้อความที่แปลเสร็จให้อัตโนมัติ</span>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <label>ขนาดตัวอักษร (Font Size)</label>
+          <select id="fontSizeSelect">
+            <option value="15px">ปกติ (Standard - 15px)</option>
+            <option value="18px" selected>ใหญ่ (Medium - 18px)</option>
+            <option value="22px">ใหญ่พิเศษ (Large - 22px)</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary" id="saveSettingsBtn">บันทึกการตั้งค่า</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Subtitle Window Template (for PiP or popout) -->
+  <div class="pip-window" id="pipWindow" style="display: none;">
+    <div class="pip-header">
+      <span>Digital Translate Subtitles (PiP)</span>
+      <button id="closePipBtn">&times;</button>
+    </div>
+    <div class="pip-content" id="pipContent">
+      <div class="pip-source" id="pipSource">...</div>
+      <div class="pip-target" id="pipTarget">รอฟังเสียง...</div>
+    </div>
+  </div>
+
+  <!-- Meeting Guide Modal -->
+  <div class="modal-overlay" id="meetingGuideModal">
+    <div class="modal-box" style="max-width: 620px;">
+      <div class="modal-header">
+        <h3>🎧 วิธีจับเสียงจากโปรแกรม Meeting ให้ชัดเจน 100% เต็ม</h3>
+        <button class="modal-close" id="closeMeetingGuideBtn">&times;</button>
+      </div>
+      <div class="modal-body" style="gap: 16px; line-height: 1.6; font-size: 13.5px;">
+        <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; padding: 12px 14px; color: #fbbf24;">
+          💡 <strong>ทำไมเสียงพูดตอนประชุมถึงจับได้แค่บางคำ?</strong><br>
+          เพราะไมโครโฟนปกติจะฟังเสียงที่ลอยออกจากลำโพงคอมพิวเตอร์ ทำให้เสียงก้องและเบา หากต้องการให้ดักฟังเสียงจากในโปรแกรม Meeting ได้ <strong>100% ชัดเจนทุกประโยค</strong> มี 2 วิธีที่ง่ายมากครับ:
+        </div>
+
+        <div style="background: #181822; border: 1px solid #2a2a38; border-radius: 8px; padding: 14px;">
+          <h4 style="color: #60a5fa; margin-bottom: 8px; font-size: 14px;">วิธีที่ 1: แชร์เสียงระบบโดยตรง (System Audio)</h4>
+          <ol style="padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: #d4d4d8;">
+            <li>คลิกปุ่ม <strong>Microphone ></strong> ด้านบนซ้าย แล้วเลือก <strong>System Audio / Tab</strong></li>
+            <li>กดปุ่ม <strong>เริ่ม (Record)</strong> สีแดง</li>
+            <li>หน้าต่างของเบราว์เซอร์จะเด้งขึ้นมา ให้เลือก <strong>หน้าต่างโปรแกรม Meeting</strong> หรือ <strong>Entire Screen (ทั้งหน้าจอ)</strong></li>
+            <li><strong style="color: #f87171;">⚠️ จุดสำคัญที่สุด:</strong> ต้องติ๊กเครื่องหมายถูกที่ช่อง <strong>"แชร์เสียงของระบบ (Share system audio)"</strong> ที่มุมล่างซ้ายเสมอ มิฉะนั้นจะไม่มีเสียงเข้ามาในระบบ</li>
+          </ol>
+        </div>
+
+        <div style="background: #181822; border: 1px solid #2a2a38; border-radius: 8px; padding: 14px;">
+          <h4 style="color: #34d399; margin-bottom: 8px; font-size: 14px;">วิธีที่ 2: เปิด "Stereo Mix" ใน Windows (แนะนำสูงสุด! ฟรี ไม่ต้องลงโปรแกรม)</h4>
+          <p style="color: #a1a1aa; margin-bottom: 8px;">วิธีนี้จะดักเสียงจากลำโพง/หูฟังคอมพิวเตอร์เข้าตัวแปลโดยตรง 100% เสียงใสคมชัดทุกคำพูด:</p>
+          <ol style="padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: #d4d4d8;">
+            <li>กดปุ่ม <strong>Windows + R</strong> บนคีย์บอร์ด พิมพ์ว่า <code style="background:#272732; padding:2px 6px; border-radius:4px; color:#f59e0b;">mmsys.cpl</code> แล้วกด Enter</li>
+            <li>คลิกไปที่แท็บ <strong>"Recording" (การบันทึกเสียง)</strong></li>
+            <li>มองหา <strong>"Stereo Mix" (สเตอริโอมิกซ์)</strong> หากมองไม่เห็น ให้คลิกขวาที่ว่างแล้วติ๊ก <em>"Show Disabled Devices"</em></li>
+            <li>คลิกขวาที่ <strong>Stereo Mix</strong> แล้วกด <strong>Enable (เปิดใช้งาน)</strong> และกด <strong>Set as Default Device</strong></li>
+            <li>กลับมาที่หน้าเว็บนี้ รีเฟรช 1 ครั้ง เสียงคนพูดใน Meeting จะถูกส่งเข้าโปรแกรมแปลภาษาแบบ 100% ทันที!</li>
+          </ol>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary" id="confirmMeetingGuideBtn">เข้าใจแล้ว</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Meeting Summary & Action Plan Modal (Popup) -->
+  <div class="modal-overlay" id="summaryModal">
+    <div class="modal-box" style="max-width: 740px; width: 92%;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 18px;">📋</span>
+          <h3 style="font-size: 15px; margin: 0;">สรุปการประชุม & แผนงานเชิงกลยุทธ์ (AI Executive Summary)</h3>
+        </div>
+        <button class="modal-close" id="closeSummaryBtn">&times;</button>
+      </div>
+
+      <div class="modal-body" style="padding: 16px 20px;">
+        <!-- Loading state -->
+        <div id="summaryLoading" style="display: none; text-align: center; padding: 40px 20px;">
+          <div style="font-size: 36px; animation: pulse 1.2s infinite; margin-bottom: 12px;">🧠</div>
+          <div style="font-size: 16px; font-weight: 600; color: #fbbf24; margin-bottom: 6px;">กำลังวิเคราะห์เนื้อหาการประชุมและคิดแผนงานเชิงกลยุทธ์...</div>
+          <div style="font-size: 13px; color: #a1a1aa;">AI กำลังประมวลผลข้อความทั้งหมด สรุปมติที่ประชุม และวางแผนสิ่งที่ต้องทำต่อ (Action Items)</div>
+        </div>
+
+        <!-- Rendered Summary Content -->
+        <div class="summary-modal-content" id="summaryContent" style="display: block;">
+          <!-- Markdown Rendered Here -->
+        </div>
+      </div>
+
+      <div class="modal-footer" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+        <div class="summary-actions-bar">
+          <button class="btn-download btn-download-primary" id="downloadDocBtn" title="ดาวน์โหลดเป็นไฟล์ Microsoft Word (.doc)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            <span>ดาวน์โหลด Word (.doc)</span>
+          </button>
+          <button class="btn-download" id="downloadMdBtn" title="ดาวน์โหลดเป็นไฟล์ข้อความ (.md / .txt)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+            <span>ดาวน์โหลด Text (.md)</span>
+          </button>
+          <button class="btn-download" id="printSummaryBtn" title="สั่งพิมพ์หรือบันทึกเป็น PDF">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+            <span>พิมพ์ / PDF</span>
+          </button>
+          <button class="btn-download" id="copySummaryBtn" title="คัดลอกข้อความสรุปทั้งหมด">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            <span id="copySummaryBtnText">คัดลอก</span>
+          </button>
+        </div>
+
+        <button class="btn-primary" id="doneSummaryBtn" style="background:#333;color:#fff;">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auth Modal (Login / Register / Account Profile) -->
+  <div class="modal-overlay" id="authModal">
+    <div class="modal-box" style="max-width: 440px; width: 92%;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 18px;">🌐</span>
+          <h3 id="authModalTitle" style="margin:0;">บัญชี Digital Translate</h3>
+        </div>
+        <button class="modal-close" id="closeAuthBtn">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 20px;">
+        <!-- Logged Out View -->
+        <div id="authLoggedOutView">
+          <div class="auth-tabs">
+            <button class="auth-tab active" id="tabLoginBtn" type="button">เข้าสู่ระบบ</button>
+            <button class="auth-tab" id="tabRegisterBtn" type="button">สมัครสมาชิกใหม่</button>
+          </div>
+
+          <form id="loginForm" class="auth-form">
+            <div class="form-field">
+              <label>อีเมล (Email)</label>
+              <input type="email" id="loginEmail" placeholder="name@example.com" required>
+            </div>
+            <div class="form-field">
+              <label>รหัสผ่าน (Password)</label>
+              <input type="password" id="loginPassword" placeholder="กรอกรหัสผ่าน..." required>
+            </div>
+            <div class="auth-error" id="loginError"></div>
+            <button type="submit" class="btn-primary btn-full">เข้าสู่ระบบ</button>
+            <div class="owner-hint-box">
+              <span>👑 <strong>สำหรับเจ้าของระบบ:</strong> อีเมล <code>owner@digitaltranslate.com</code> รหัส <code>Owner@2026</code></span>
+              <button type="button" class="btn-link" id="quickOwnerFillBtn">กรอกให้อัตโนมัติ</button>
+            </div>
+          </form>
+
+          <form id="registerForm" class="auth-form" style="display: none;">
+            <div class="form-field">
+              <label>ชื่อผู้ใช้งาน (Name)</label>
+              <input type="text" id="regName" placeholder="เช่น คุณสมชาย" required>
+            </div>
+            <div class="form-field">
+              <label>อีเมล (Email)</label>
+              <input type="email" id="regEmail" placeholder="name@example.com" required>
+            </div>
+            <div class="form-field">
+              <label>รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)</label>
+              <input type="password" id="regPassword" placeholder="ตั้งรหัสผ่าน..." minlength="6" required>
+            </div>
+            <div class="auth-error" id="registerError"></div>
+            <button type="submit" class="btn-primary btn-full">สมัครสมาชิกฟรี</button>
+          </form>
+        </div>
+
+        <!-- Logged In Profile View -->
+        <div id="authLoggedInView" style="display: none;">
+          <div class="profile-card">
+            <div class="profile-avatar-lg" id="profileAvatarLg">U</div>
+            <div class="profile-info">
+              <div class="profile-name" id="profileName">-</div>
+              <div class="profile-email" id="profileEmail">-</div>
+              <div class="profile-badges">
+                <span class="badge-plan" id="profilePlanBadge">FREE</span>
+                <span class="profile-expiry" id="profileExpiry"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="profile-stats">
+            <div class="stat-box">
+              <span class="stat-label">จำนวนที่แปลแล้ว</span>
+              <span class="stat-value" id="profileTransCount">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">สิทธิ์การใช้งาน</span>
+              <span class="stat-value" id="profileRoleLabel">Standard</span>
+            </div>
+          </div>
+
+          <div class="profile-actions">
+            <button type="button" class="btn-pro-action" id="profileUpgradeBtn">👑 อัปเกรด PRO / ใส่ License Key</button>
+            <button type="button" class="btn-owner-action" id="profileOwnerBtn" style="display: none;">🛡️ เปิด Owner Admin Console</button>
+            <button type="button" class="btn-logout" id="logoutBtn">ออกจากระบบ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRO Pricing & License Modal -->
+  <div class="modal-overlay" id="proModal">
+    <div class="modal-box" style="max-width: 780px; width: 94%;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 18px;">👑</span>
+          <h3 style="margin:0;">อัปเกรดเป็น Digital Translate PRO — ปลดล็อคทุกฟังก์ชัน</h3>
+        </div>
+        <button class="modal-close" id="closeProBtn">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 20px; gap: 18px;">
+        <div class="pro-benefits-banner">
+          <div class="benefit-item">⚡ <strong>AI Interpreter Mode</strong> แปลตรงบริบทระดับล่ามมืออาชีพ</div>
+          <div class="benefit-item">🎧 <strong>System Audio Capture</strong> ดักเสียงจาก Zoom / Teams / Meet 100%</div>
+          <div class="benefit-item">📋 <strong>AI Meeting Summary</strong> สรุปการประชุม + แผนงาน + โหลด Word/PDF</div>
+          <div class="benefit-item">🪟 <strong>Floating PiP & Export</strong> ซับไตเติ้ลลอยหน้าจอ + ส่งออก SRT/TXT</div>
+        </div>
+
+        <div class="pricing-grid">
+          <div class="pricing-card">
+            <div class="tier-name">PRO รายเดือน</div>
+            <div class="tier-price">฿299 <span>/ เดือน</span></div>
+            <div class="tier-desc">ปลดล็อคฟีเจอร์ AI และสรุปประชุม 30 วัน</div>
+            <button class="btn-tier" data-package="monthly">เลือกแพ็กเกจรายเดือน</button>
+          </div>
+
+          <div class="pricing-card popular">
+            <div class="popular-tag">คุ้มที่สุด • ประหยัด 30%</div>
+            <div class="tier-name">PRO รายปี</div>
+            <div class="tier-price">฿2,490 <span>/ ปี</span></div>
+            <div class="tier-desc">ใช้งานเต็มรูปแบบตลอด 365 วัน พร้อมอัปเดตฟรี</div>
+            <button class="btn-tier btn-tier-primary" data-package="yearly">เลือกแพ็กเกจรายปี</button>
+          </div>
+
+          <div class="pricing-card">
+            <div class="tier-name">PRO ตลอดชีพ</div>
+            <div class="tier-price">฿4,990 <span>/ จ่ายครั้งเดียว</span></div>
+            <div class="tier-desc">ปลดล็อคถาวรตลอดชีพ ไม่มีค่ารายเดือน</div>
+            <button class="btn-tier" data-package="lifetime">เลือกแพ็กเกจตลอดชีพ</button>
+          </div>
+        </div>
+
+        <div class="redeem-box">
+          <div class="redeem-title">🔑 มีรหัสเปิดใช้งาน (License Key) จากผู้ขาย?</div>
+          <div class="redeem-row">
+            <input type="text" id="redeemKeyInput" placeholder="กรอกรหัส เช่น DT-PRO-XXXX-XXXX-XXXX">
+            <button type="button" class="btn-primary" id="redeemKeyBtn">เปิดใช้งาน Key</button>
+          </div>
+          <div class="auth-error" id="redeemError" style="margin-top:6px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Owner Admin Dashboard Modal -->
+  <div class="modal-overlay" id="adminModal">
+    <div class="modal-box" style="max-width: 900px; width: 95%;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 18px;">🛡️</span>
+          <h3 style="margin:0;">Digital Translate — Owner Admin Console (จัดการลูกค้า & License Key)</h3>
+        </div>
+        <button class="modal-close" id="closeAdminBtn">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 20px; gap: 18px;">
+        <div class="admin-stats-grid">
+          <div class="admin-stat-card">
+            <div class="admin-stat-label">ผู้ใช้ทั้งหมด</div>
+            <div class="admin-stat-val" id="adminTotalUsers">0</div>
+          </div>
+          <div class="admin-stat-card">
+            <div class="admin-stat-label">สมาชิก PRO</div>
+            <div class="admin-stat-val text-amber" id="adminProUsers">0</div>
+          </div>
+          <div class="admin-stat-card">
+            <div class="admin-stat-label">Key ที่ยังไม่ได้ใช้</div>
+            <div class="admin-stat-val text-green" id="adminUnusedKeys">0</div>
+          </div>
+          <div class="admin-stat-card">
+            <div class="admin-stat-label">แปลไปแล้วทั้งหมด</div>
+            <div class="admin-stat-val text-blue" id="adminTotalTrans">0</div>
+          </div>
+        </div>
+
+        <!-- Generate License Keys Box -->
+        <div class="admin-section">
+          <div class="admin-section-header">
+            <h4>🔑 สร้าง License Key สำหรับขายให้ลูกค้า</h4>
+          </div>
+          <div class="key-gen-bar">
+            <select id="keyGenCount">
+              <option value="1">สร้าง 1 Key</option>
+              <option value="5">สร้าง 5 Keys</option>
+              <option value="10">สร้าง 10 Keys</option>
+            </select>
+            <select id="keyGenDuration">
+              <option value="30">อายุ 30 วัน (รายเดือน)</option>
+              <option value="365">อายุ 365 วัน (รายปี)</option>
+              <option value="0">ตลอดชีพ (Lifetime)</option>
+            </select>
+            <button type="button" class="btn-primary" id="generateKeysBtn">+ สร้างรหัส Key</button>
+          </div>
+          <div id="newlyGeneratedKeys" class="new-keys-box" style="display:none;"></div>
+        </div>
+
+        <!-- Users Table -->
+        <div class="admin-section">
+          <div class="admin-section-header">
+            <h4>👥 รายชื่อผู้ใช้งานในระบบ (Users Database)</h4>
+            <button type="button" class="btn-download" id="refreshAdminBtn">🔄 รีเฟรช</button>
+          </div>
+          <div class="admin-table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>ชื่อ</th>
+                  <th>อีเมล</th>
+                  <th>แพ็กเกจ</th>
+                  <th>จำนวนแปล</th>
+                  <th>จัดการสิทธิ์</th>
+                </tr>
+              </thead>
+              <tbody id="adminUsersBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- License Keys Table -->
+        <div class="admin-section">
+          <div class="admin-section-header">
+            <h4>🎟️ รายการ License Keys ล่าสุด</h4>
+          </div>
+          <div class="admin-table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>License Code</th>
+                  <th>อายุแพ็กเกจ</th>
+                  <th>สถานะ</th>
+                  <th>ผู้ใช้งาน</th>
+                </tr>
+              </thead>
+              <tbody id="adminKeysBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
+

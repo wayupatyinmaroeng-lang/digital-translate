@@ -1,0 +1,17 @@
+{
+  "name": "digital-translate",
+  "version": "2.0.0",
+  "description": "Digital Translate - Real-time AI Dual Speech Translator with SaaS Auth, PRO Licensing & SQLite",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "realtime-translator",
+    "speech-to-text",
+    "transync",
+    "free"
+  ],
+  "author": "",
+  "license": "MIT"
+}
